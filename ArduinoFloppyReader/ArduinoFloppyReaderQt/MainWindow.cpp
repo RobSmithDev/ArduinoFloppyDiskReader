@@ -262,23 +262,36 @@ void MainWindow::buildInterface()
     auto *connection = new QGroupBox("DrawBridge (Arduino) Connection");
     auto *grid = new QGridLayout(connection);
     m_port = new QComboBox;
-    m_refresh = new QPushButton("Refresh");
     m_density = new QComboBox;
     m_density->addItems({"Automatic", "DD", "HD"});
     auto *diagnostics = new QPushButton("&Diagnostics...");
     auto *configure = new QPushButton("DrawBridge &Config...");
     auto *clean = new QPushButton("&Clean Drive...");
-    configure->setMinimumWidth(150);
-    clean->setMinimumWidth(120);
-    diagnostics->setMinimumWidth(120);
-    grid->addWidget(new QLabel("Port:"), 0, 0);
-    grid->addWidget(m_port, 0, 1, 1, 3);
-    grid->addWidget(m_refresh, 0, 4);
-    grid->addWidget(new QLabel("Disk Type:"), 1, 0);
+    // Same arrangement as the Windows app. No Refresh button: the port list is
+    // re-enumerated on a timer.
+    auto *portLabel = new QLabel("Port:");
+    auto *densityLabel = new QLabel("Disk Type:");
+    grid->addWidget(portLabel, 0, 0);
+    grid->addWidget(m_port, 0, 1, 1, 2);
+    grid->addWidget(clean, 0, 3);
+    grid->addWidget(densityLabel, 1, 0);
     grid->addWidget(m_density, 1, 1);
     grid->addWidget(configure, 1, 2);
-    grid->addWidget(clean, 1, 3);
-    grid->addWidget(diagnostics, 1, 4);
+    grid->addWidget(diagnostics, 1, 3);
+    // Give spare width to the controls, not the label column.
+    for (int column = 1; column <= 3; ++column) grid->setColumnStretch(column, 1);
+    grid->setColumnMinimumWidth(0, densityLabel->sizeHint().width() + 8);
+    // macOS lays combo boxes and push buttons out by different style-specific
+    // rects, which leaves the dropdowns visibly higher than the buttons beside them.
+    for (QWidget *control : {static_cast<QWidget *>(m_port), static_cast<QWidget *>(m_density),
+                             static_cast<QWidget *>(clean), static_cast<QWidget *>(configure),
+                             static_cast<QWidget *>(diagnostics)})
+        control->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+#ifdef Q_OS_MACOS
+    // The native bezels are drawn slightly above the centre of their widget rect;
+    // lift the labels to match.
+    for (QLabel *label : {portLabel, densityLabel}) label->setContentsMargins(0, 0, 0, 3);
+#endif
     header->addWidget(connection, 1);
     auto *logo = new QLabel;
     logo->setPixmap(QPixmap(":/drawbridge/floppy.bmp"));
@@ -301,7 +314,6 @@ void MainWindow::buildInterface()
 
     auto *about = menuBar()->addMenu("&Help")->addAction("&About DrawBridge");
     connect(about, &QAction::triggered, this, &MainWindow::showAbout);
-    connect(m_refresh, &QPushButton::clicked, this, &MainWindow::refreshPorts);
     connect(diagnostics, &QPushButton::clicked, this, &MainWindow::runDiagnostics);
     connect(configure, &QPushButton::clicked, this, &MainWindow::configureDevice);
     connect(clean, &QPushButton::clicked, this, &MainWindow::cleanDrive);
@@ -334,6 +346,8 @@ QWidget *MainWindow::buildReadPage()
     top->addWidget(new QLabel("File name:"), 1, 0);
     top->addWidget(m_readFile, 1, 1, 1, 3);
     top->addWidget(browse, 1, 4);
+    top->setColumnStretch(1, 1);
+    top->setColumnStretch(3, 1);
     layout->addLayout(top);
     m_scpNote = new QLabel(
         "DD SCP files have limited flux resolution. HD SCP files contain MFM "

@@ -95,7 +95,6 @@ private:
     void showAbout();
     QComboBox *m_port;
     QComboBox *m_density;
-    QPushButton *m_refresh;
     QTabWidget *m_tabs;
 
     QComboBox *m_readFormat;
